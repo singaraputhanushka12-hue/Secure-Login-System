@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Secure Login System</title>
+
+  <!-- bcrypt via CDN for password hashing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bcryptjs/2.4.3/bcrypt.min.js"></script>
+
+  <style>
+    /* ===== RESET & BASE ===== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ===== CARD ===== */
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      padding: 36px 32px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 8px;
+      color: #1a1a2e;
+      font-size: 1.6rem;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 0.85rem;
+      margin-bottom: 24px;
+    }
+
+    /* ===== FORM ===== */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #444;
+      margin-bottom: 5px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #4a90e2;
+      box-shadow: 0 0 0 3px rgba(74,144,226,0.15);
+    }
+
+    input.error-input { border-color: #e74c3c; }
+
+    /* ===== PASSWORD FIELD with show/hide ===== */
+    .pwd-wrap {
+      position: relative;
+    }
+
+    .pwd-wrap input { padding-right: 40px; }
+
+    .eye-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    /* ===== PASSWORD STRENGTH BAR ===== */
+    .strength-bar {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .strength-bar div {
+      height: 4px;
+      flex: 1;
+      border-radius: 2px;
+      background: #ddd;
+      transition: background 0.3s;
+    }
+
+    .strength-text {
+      font-size: 0.75rem;
+      margin-top: 4px;
+      color: #888;
+    }
+
+    /* ===== ERROR & SUCCESS MESSAGES ===== */
+    .err-msg {
+      color: #e74c3c;
+      font-size: 0.78rem;
+      margin-top: 4px;
+    }
+
+    .alert {
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .alert-error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .alert-info    { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .btn-primary { background: #4a90e2; color: #fff; }
+    .btn-primary:hover { background: #357abd; }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid #ccc;
+      color: #555;
+      font-weight: normal;
+      font-size: 0.85rem;
+    }
+
+    .btn-outline:hover { background: #f5f5f5; }
+
+    .btn-danger { background: #e74c3c; color: #fff; width: auto; padding: 8px 16px; font-size: 0.82rem; }
+    .btn-danger:hover { background: #c0392b; }
+
+    /* ===== LINK ===== */
+    .link-row { text-align: center; font-size: 0.83rem; color: #888; margin-top: 14px; }
+    .link { color: #4a90e2; cursor: pointer; text-decoration: underline; }
+
+    /* ===== OTP inputs (2FA) ===== */
+    .otp-row { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
+
+    .otp-input {
+      width: 46px;
+      height: 50px;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: bold;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .otp-input:focus { border-color: #4a90e2; box-shadow: 0 0 0 3px rgba(74,144,226,0.15); }
+
+    /* ===== DASHBOARD ===== */
+    .dash-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .avatar {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: #4a90e2; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: bold; font-size: 1rem;
+      margin-right: 10px;
+    }
+
+    .user-info { display: flex; align-items: center; }
+    .user-name { font-weight: bold; font-size: 0.95rem; }
+    .user-email { font-size: 0.78rem; color: #888; }
+
+    .info-box {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .info-box h4 { font-size: 0.8rem; color: #888; text-transform: uppercase; margin-bottom: 8px; }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      padding: 4px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: #666; }
+    .info-val { color: #222; font-family: monospace; word-break: break-all; max-width: 220px; text-align: right; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: bold;
+    }
+
+    .badge-green  { background: #d4edda; color: #155724; }
+    .badge-yellow { background: #fff3cd; color: #856404; }
+    .badge-blue   { background: #d1ecf1; color: #0c5460; }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      padding: 5px 0;
+      border-bottom: 1px solid #eee;
+      color: #555;
+    }
+
+    .log-time { color: #aaa; font-size: 0.72rem; }
+
+    .divider {
+      text-align: center;
+      color: #ccc;
+      font-size: 0.8rem;
+      margin: 14px 0;
+      position: relative;
+    }
+
+    .divider::before, .divider::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 38%;
+      height: 1px;
+      background: #e0e0e0;
+    }
+
+    .divider::before { left: 0; }
+    .divider::after  { right: 0; }
+
+    /* spinner */
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 6px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="card" id="app">
+  <!-- Views are injected here by JS -->
+</div>
+
+<script>
+/* ================================================================
+   SECURE LOGIN SYSTEM  –  Internship Level
+   Features:
+     1. User Registration with bcrypt password hashing
+     2. Input validation & sanitization (SQL injection / XSS safe)
+     3. Session management with auto-logout (15 min timeout)
+     4. Optional Two-Factor Authentication (TOTP-style)
+================================================================ */
+
+/* ----------------------------------------------------------------
+   1. FAKE DATABASE  (in-memory; replace with real DB in production)
+---------------------------------------------------------------- */
+const DB = {};       // stores: { username: { hash, email, twoFA, secret, created } }
+const SESSIONS = {}; // stores: { token: { username, expires } }
+const LOG = [];      // activity log
+
+/* ----------------------------------------------------------------
+   2. UTILITY FUNCTIONS
+---------------------------------------------------------------- */
+
+// Sanitize input to prevent XSS / injection
+function sanitize(str) {
+  return String(str)
+    .replace(/[<>"'`]/g, '') // remove dangerous characters
+    .trim()
+    .substring(0, 128);      // limit length
+}
+
+// Validate email format
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+// Validate username: 3-20 chars, letters/numbers/underscore only
+function isValidUsername(username) {
+  return /^[a-zA-Z0-9_]{3,20}$/.test(username);
+}
+
+// Check password strength (returns 1–5)
+function passwordStrength(password) {
+  let score = 0;
+  if (password.length >= 8)           score++;
+  if (password.length >= 12)          score++;
+  if (/[A-Z]/.test(password))         score++;
+  if (/[0-9]/.test(password))         score++;
+  if (/[^A-Za-z0-9]/.test(password)) score++;
+  return score;
+}
+
+// Generate a random token
+function randomToken() {
+  const arr = new Uint8Array(24);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// Show/hide password toggle
+function togglePassword(inputId, btnId) {
+  const input = document.getElementById(inputId);
+  const btn   = document.getElementById(btnId);
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁️';
+  }
+}
+
+// Add to activity log
+function addLog(message) {
+  const time = new Date().toLocaleTimeString();
+  LOG.unshift({ message, time });
+  if (LOG.length > 8) LOG.pop();
+}
+
+/* ----------------------------------------------------------------
+   3. SESSION MANAGEMENT
+---------------------------------------------------------------- */
+
+const SESSION_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
+let activeToken   = null;
+let sessionTimer  = null;
+
+// Create a new session for a user
+function createSession(username) {
+  const token = randomToken();
+  const expires = Date.now() + SESSION_TIMEOUT_MS;
+  SESSIONS[token] = { username, expires };
+  activeToken = token;
+  resetTimer();
+  addLog('Login successful');
+  return token;
+}
+
+// Reset the inactivity timer
+function resetTimer() {
+  clearTimeout(sessionTimer);
+  if (activeToken) {
+    SESSIONS[activeToken].expires = Date.now() + SESSION_TIMEOUT_MS;
+    sessionTimer = setTimeout(() => {
+      addLog('Session expired (timeout)');
+      logout(true); // auto-logout
+    }, SESSION_TIMEOUT_MS);
+  }
+}
+
+// Get current logged-in username (null if not logged in)
+function getCurrentUser() {
+  if (!activeToken) return null;
+  const session = SESSIONS[activeToken];
+  if (!session || Date.now() > session.expires) {
+    activeToken = null;
+    return null;
+  }
+  return session.username;
+}
+
+// Logout function
+function logout(expired = false) {
+  clearTimeout(sessionTimer);
+  if (activeToken) {
+    delete SESSIONS[activeToken];
+    activeToken = null;
+  }
+  if (!expired) addLog('User logged out');
+  renderLogin(expired ? 'Your session expired. Please log in again.' : null);
+}
+
+/* ----------------------------------------------------------------
+   4. RENDER HELPER  –  injects HTML into #app
+---------------------------------------------------------------- */
+const app = document.getElementById('app');
+
+function render(html) {
+  app.innerHTML = html;
+  // Reset session timer on any user activity
+  ['click','keydown','mousemove'].forEach(ev =>
+    document.addEventListener(ev, resetTimer, { passive: true, once: false })
+  );
+}
+
+function clearErrors() {
+  document.querySelectorAll('.err-msg').forEach(el => el.textContent = '');
+  document.querySelectorAll('.error-input').forEach(el => el.classList.remove('error-input'));
+}
+
+function setError(fieldId, errId, message) {
+  const field = document.getElementById(fieldId);
+  const err   = document.getElementById(errId);
+  if (field) field.classList.add('error-input');
+  if (err)   err.textContent = message;
+}
+
+/* ----------------------------------------------------------------
+   5. VIEW: LOGIN FORM
+---------------------------------------------------------------- */
+function renderLogin(infoMsg = null) {
+  render(`
+    <h2>🔐 SecureAuth</h2>
+    <p class="subtitle">Sign in to your account</p>
+
+    ${infoMsg ? `<div class="alert alert-info">${infoMsg}</div>` : ''}
+    <div class="alert alert-error" id="login-alert" style="display:none"></div>
+
+    <div class="form-group">
+      <label for="l-user">Username</label>
+      <input type="text" id="l-user" placeholder="Enter username" autocomplete="username" />
+      <div class="err-msg" id="l-user-err"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="l-pass">Password</label>
+      <div class="pwd-wrap">
+        <input type="password" id="l-pass" placeholder="Enter password" autocomplete="current-password" />
+        <button class="eye-btn" id="l-eye" type="button" onclick="togglePassword('l-pass','l-eye')">👁️</button>
+      </div>
+      <div class="err-msg" id="l-pass-err"></div>
+    </div>
+
+    <button class="btn btn-primary" id="login-btn" onclick="doLogin()">Sign In</button>
+    <button class="btn btn-outline" onclick="renderRegister()" style="margin-top:10px">Create Account</button>
+
+    <div class="link-row" style="margin-top:12px">
+      <span class="link" onclick="renderForgot()">Forgot password?</span>
+    </div>
+  `);
+
+  // Allow Enter key to submit
+  document.getElementById('l-pass').addEventListener('keyup', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+}
+
+/* ----------------------------------------------------------------
+   6. LOGIN LOGIC
+---------------------------------------------------------------- */
+async function doLogin() {
+  clearErrors();
+  const username = sanitize(document.getElementById('l-user').value);
+  const password = document.getElementById('l-pass').value;
+
+  // Basic validation
+  if (!username) { setError('l-user','l-user-err','Username is required.'); return; }
+  if (!password) { setError('l-pass','l-pass-err','Password is required.'); return; }
+
+  // Show loading
+  const btn = document.getElementById('login-btn');
+  btn.innerHTML = '<span class="spinner"></span> Verifying...';
+  btn.disabled = true;
+
+  // Look up user
+  const user = DB[username.toLowerCase()];
+  if (!user) {
+    btn.innerHTML = 'Sign In';
+    btn.disabled = false;
+    // Generic error (don't reveal whether username or password is wrong — security best practice)
+    const alert = document.getElementById('login-alert');
+    alert.style.display = 'block';
+    alert.textContent = 'Invalid username or password.';
+    addLog(`Failed login attempt for: ${username}`);
+    return;
+  }
+
+  // Verify password with bcrypt
+  const match = await bcrypt.compare(password, user.hash);
+  if (!match) {
+    btn.innerHTML = 'Sign In';
+    btn.disabled = false;
+    const alert = document.getElementById('login-alert');
+    alert.style.display = 'block';
+    alert.textContent = 'Invalid username or password.';
+    addLog(`Wrong password for: ${username}`);
+    return;
+  }
+
+  // Check if 2FA is enabled
+  if (user.twoFA) {
+    render2FA(username);
+  } else {
+    createSession(username);
+    renderDashboard();
+  }
+}
+
+/* ----------------------------------------------------------------
+   7. VIEW: REGISTER FORM
+---------------------------------------------------------------- */
+function renderRegister() {
+  render(`
+    <h2>🔐 SecureAuth</h2>
+    <p class="subtitle">Create a new account</p>
+
+    <div class="alert alert-error" id="reg-alert" style="display:none"></div>
+
+    <div class="form-group">
+      <label for="r-user">Username</label>
+      <input type="text" id="r-user" placeholder="3–20 characters, letters/numbers/_" />
+      <div class="err-msg" id="r-user-err"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="r-email">Email</label>
+      <input type="email" id="r-email" placeholder="you@example.com" />
+      <div class="err-msg" id="r-email-err"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="r-pass">Password</label>
+      <div class="pwd-wrap">
+        <input type="password" id="r-pass" placeholder="Min 8 chars" oninput="updateStrength(this.value)" />
+        <button class="eye-btn" id="r-eye" type="button" onclick="togglePassword('r-pass','r-eye')">👁️</button>
+      </div>
+      <!-- Strength bar -->
+      <div class="strength-bar">
+        <div id="seg0"></div><div id="seg1"></div>
+        <div id="seg2"></div><div id="seg3"></div><div id="seg4"></div>
+      </div>
+      <div class="strength-text" id="strength-text">Enter a password</div>
+      <div class="err-msg" id="r-pass-err"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="r-pass2">Confirm Password</label>
+      <div class="pwd-wrap">
+        <input type="password" id="r-pass2" placeholder="Repeat password" />
+        <button class="eye-btn" id="r-eye2" type="button" onclick="togglePassword('r-pass2','r-eye2')">👁️</button>
+      </div>
+      <div class="err-msg" id="r-pass2-err"></div>
+    </div>
+
+    <!-- Optional 2FA -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <input type="checkbox" id="r-2fa" style="width:16px;height:16px;cursor:pointer" />
+      <label for="r-2fa" style="font-weight:normal;font-size:0.85rem;cursor:pointer;color:#444">
+        Enable Two-Factor Authentication (2FA) <span style="color:#888;font-size:0.78rem">(optional)</span>
+      </label>
+    </div>
+
+    <button class="btn btn-primary" id="reg-btn" onclick="doRegister()">Create Account</button>
+    <button class="btn btn-outline" onclick="renderLogin()" style="margin-top:10px">Already have an account? Sign In</button>
+  `);
+}
+
+// Update the password strength bar live
+function updateStrength(password) {
+  const score = passwordStrength(password);
+  const colors = ['#e74c3c','#e74c3c','#f39c12','#27ae60','#27ae60'];
+  const labels = ['','Very weak','Weak','Fair','Strong','Very strong'];
+  for (let i = 0; i < 5; i++) {
+    const seg = document.getElementById('seg' + i);
+    seg.style.background = i < score ? colors[score - 1] : '#ddd';
+  }
+  document.getElementById('strength-text').textContent = password ? labels[score] : 'Enter a password';
+}
+
+/* ----------------------------------------------------------------
+   8. REGISTER LOGIC
+---------------------------------------------------------------- */
+async function doRegister() {
+  clearErrors();
+  const username = sanitize(document.getElementById('r-user').value);
+  const email    = sanitize(document.getElementById('r-email').value);
+  const pass     = document.getElementById('r-pass').value;
+  const pass2    = document.getElementById('r-pass2').value;
+  const enable2FA = document.getElementById('r-2fa').checked;
+
+  let valid = true;
+
+  // Validate username
+  if (!isValidUsername(username)) {
+    setError('r-user','r-user-err','Username must be 3–20 chars: letters, numbers, underscore only.');
+    valid = false;
+  } else if (DB[username.toLowerCase()]) {
+    setError('r-user','r-user-err','This username is already taken.');
+    valid = false;
+  }
+
+  // Validate email
+  if (!isValidEmail(email)) {
+    setError('r-email','r-email-err','Please enter a valid email address.');
+    valid = false;
+  }
+
+  // Validate password strength
+  if (passwordStrength(pass) < 3) {
+    setError('r-pass','r-pass-err','Password is too weak. Use uppercase, numbers, and symbols.');
+    valid = false;
+  }
+
+  // Confirm password match
+  if (pass !== pass2) {
+    setError('r-pass2','r-pass2-err','Passwords do not match.');
+    valid = false;
+  }
+
+  if (!valid) return;
+
+  // Show loading
+  const btn = document.getElementById('reg-btn');
+  btn.innerHTML = '<span class="spinner"></span> Creating account...';
+  btn.disabled = true;
+
+  // Hash password with bcrypt (saltRounds = 10 is standard)
+  const saltRounds = 10;
+  const hash = await bcrypt.hash(pass, saltRounds);
+
+  // Generate 2FA secret if enabled
+  const secret = enable2FA ? randomToken().substring(0, 16) : null;
+
+  // Save user to "database"
+  DB[username.toLowerCase()] = {
+    username,
+    email,
+    hash,        // bcrypt hash — NEVER store plaintext
+    twoFA: enable2FA,
+    secret,
+    createdAt: new Date().toLocaleString()
+  };
+
+  addLog(`New account created: ${username}`);
+
+  if (enable2FA) {
+    // Show 2FA setup page
+    renderSetup2FA(username, secret);
+  } else {
+    renderLogin('Account created successfully! Please sign in.');
+  }
+}
+
+/* ----------------------------------------------------------------
+   9. VIEW: TWO-FACTOR AUTH  –  Setup
+---------------------------------------------------------------- */
+function renderSetup2FA(username, secret) {
+  const code = generate2FACode(secret); // show the current code
+  render(`
+    <h2>🔐 Set Up 2FA</h2>
+    <p class="subtitle">Two-Factor Authentication</p>
+
+    <div class="alert alert-info">
+      In a real app, you would scan a QR code with Google Authenticator or Authy.
+      For this demo, your code is shown below.
+    </div>
+
+    <div class="info-box" style="text-align:center">
+      <div style="font-size:0.8rem;color:#888;margin-bottom:6px">Your secret key:</div>
+      <div style="font-family:monospace;font-size:0.9rem;letter-spacing:2px;color:#333">${secret}</div>
+      <div style="font-size:0.8rem;color:#888;margin:10px 0 4px">Current 6-digit code (refreshes every 30s):</div>
+      <div style="font-size:2rem;font-weight:bold;color:#4a90e2;letter-spacing:6px" id="setup-code">${code}</div>
+    </div>
+
+    <p style="font-size:0.82rem;color:#666;margin-bottom:10px;text-align:center">
+      Enter the code above to verify your setup:
+    </p>
+
+    <div class="otp-row">
+      ${[0,1,2,3,4,5].map(i =>
+        `<input class="otp-input" id="otp${i}" maxlength="1" type="text"
+         inputmode="numeric" oninput="otpNext(${i})" onkeydown="otpBack(event,${i})" />`
+      ).join('')}
+    </div>
+    <div class="err-msg" id="otp-err" style="text-align:center"></div>
+
+    <button class="btn btn-primary" style="margin-top:12px" onclick="verifySetup2FA('${username}','${secret}')">
+      Confirm & Finish Setup
+    </button>
+  `);
+
+  document.getElementById('otp0').focus();
+
+  // Refresh the code display every second
+  setInterval(() => {
+    const el = document.getElementById('setup-code');
+    if (el) el.textContent = generate2FACode(secret);
+  }, 1000);
+}
+
+/* ----------------------------------------------------------------
+   10. VIEW: TWO-FACTOR AUTH  –  Login verification
+---------------------------------------------------------------- */
+function render2FA(username) {
+  const user = DB[username.toLowerCase()];
+  const code = generate2FACode(user.secret);
+
+  render(`
+    <h2>🔐 Two-Factor Auth</h2>
+    <p class="subtitle">Enter the 6-digit code</p>
+
+    <div class="alert alert-info">
+      Demo mode: your current code is
+      <strong style="font-size:1.1rem;letter-spacing:3px" id="live-code">${code}</strong>
+    </div>
+
+    <div class="otp-row">
+      ${[0,1,2,3,4,5].map(i =>
+        `<input class="otp-input" id="otp${i}" maxlength="1" type="text"
+         inputmode="numeric" oninput="otpNext(${i})" onkeydown="otpBack(event,${i})" />`
+      ).join('')}
+    </div>
+    <div class="err-msg" id="otp-err" style="text-align:center;margin-top:8px"></div>
+
+    <button class="btn btn-primary" style="margin-top:12px" onclick="verify2FA('${username}')">Verify</button>
+    <button class="btn btn-outline" style="margin-top:8px" onclick="renderLogin()">← Back</button>
+  `);
+
+  document.getElementById('otp0').focus();
+
+  // Keep the live code updated
+  setInterval(() => {
+    const el = document.getElementById('live-code');
+    if (el) el.textContent = generate2FACode(user.secret);
+  }, 1000);
+}
+
+/* ----------------------------------------------------------------
+   11. OTP HELPERS
+---------------------------------------------------------------- */
+
+// Auto-advance to next input
+function otpNext(i) {
+  const el = document.getElementById('otp' + i);
+  el.value = el.value.replace(/[^0-9]/g, '');
+  if (el.value && i < 5) {
+    document.getElementById('otp' + (i + 1)).focus();
+  }
+}
+
+// Backspace goes to previous input
+function otpBack(e, i) {
+  if (e.key === 'Backspace' && !document.getElementById('otp' + i).value && i > 0) {
+    document.getElementById('otp' + (i - 1)).focus();
+  }
+}
+
+// Read all 6 OTP digits
+function getOTPValue() {
+  return [0,1,2,3,4,5].map(i => document.getElementById('otp' + i).value).join('');
+}
+
+// Simple TOTP-style code using HMAC concept (using SHA-256 with time window)
+function generate2FACode(secret) {
+  // 30-second time window
+  const timeWindow = Math.floor(Date.now() / 30000);
+  // Simple pseudo-TOTP using hashCode for demo
+  let hash = 0;
+  const input = secret + timeWindow;
+  for (let i = 0; i < input.length; i++) {
+    hash = ((hash << 5) - hash) + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return String(Math.abs(hash) % 1000000).padStart(6, '0');
+}
+
+function verify2FA(username) {
+  const entered  = getOTPValue();
+  const user     = DB[username.toLowerCase()];
+  const expected = generate2FACode(user.secret);
+
+  if (entered === expected) {
+    createSession(username);
+    renderDashboard();
+  } else {
+    document.getElementById('otp-err').textContent = 'Incorrect code. Try again.';
+  }
+}
+
+function verifySetup2FA(username, secret) {
+  const entered  = getOTPValue();
+  const expected = generate2FACode(secret);
+
+  if (entered === expected) {
+    renderLogin('Account created and 2FA enabled! Please sign in.');
+  } else {
+    document.getElementById('otp-err').textContent = 'Incorrect code. Please retry.';
+  }
+}
+
+/* ----------------------------------------------------------------
+   12. VIEW: FORGOT PASSWORD (demo)
+---------------------------------------------------------------- */
+function renderForgot() {
+  render(`
+    <h2>🔐 Reset Password</h2>
+    <p class="subtitle">We'll send a reset link to your email</p>
+
+    <div class="form-group">
+      <label for="fp-email">Email Address</label>
+      <input type="email" id="fp-email" placeholder="you@example.com" />
+      <div class="err-msg" id="fp-err"></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="doForgot()">Send Reset Link</button>
+    <button class="btn btn-outline" onclick="renderLogin()" style="margin-top:10px">← Back to Sign In</button>
+  `);
+}
+
+function doForgot() {
+  const email = sanitize(document.getElementById('fp-email').value);
+  if (!isValidEmail(email)) {
+    setError('fp-email','fp-err','Please enter a valid email address.');
+    return;
+  }
+  // In a real app: send email via backend
+  renderLogin(`Password reset link sent to ${email}. (Demo: check your inbox)`);
+}
+
+/* ----------------------------------------------------------------
+   13. VIEW: DASHBOARD (after successful login)
+---------------------------------------------------------------- */
+function renderDashboard() {
+  const username = getCurrentUser();
+  if (!username) { renderLogin(); return; }
+
+  const user     = DB[username.toLowerCase()];
+  const initials = username.substring(0, 2).toUpperCase();
+  const expires  = new Date(SESSIONS[activeToken].expires).toLocaleTimeString();
+
+  render(`
+    <!-- Header -->
+    <div class="dash-header">
+      <div class="user-info">
+        <div class="avatar">${initials}</div>
+        <div>
+          <div class="user-name">${user.username}</div>
+          <div class="user-email">${user.email}</div>
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="logout()">Sign Out</button>
+    </div>
+
+    <!-- Badges -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      <span class="badge badge-green">● Session Active</span>
+      ${user.twoFA
+        ? '<span class="badge badge-blue">🔐 2FA Enabled</span>'
+        : '<span class="badge badge-yellow">⚠ 2FA Disabled</span>'}
+      <span class="badge badge-blue" style="font-family:monospace">Expires: ${expires}</span>
+    </div>
+
+    <!-- Security Details -->
+    <div class="info-box">
+      <h4>Security Info</h4>
+      <div class="info-row">
+        <span class="info-label">Password stored as</span>
+        <span class="info-val">${user.hash.substring(0, 30)}…</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Hash algorithm</span>
+        <span class="info-val">bcrypt (salt rounds: 10)</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Session token</span>
+        <span class="info-val">${activeToken.substring(0, 24)}…</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Account created</span>
+        <span class="info-val">${user.createdAt}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Inactivity timeout</span>
+        <span class="info-val">15 minutes</span>
+      </div>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="info-box">
+      <h4>Activity Log</h4>
+      ${LOG.length === 0
+        ? '<div style="font-size:0.8rem;color:#aaa">No activity yet.</div>'
+        : LOG.map(l => `
+            <div class="log-item">
+              <span>${l.message}</span>
+              <span class="log-time">${l.time}</span>
+            </div>`).join('')
+      }
+    </div>
+  `);
+}
+
+/* ----------------------------------------------------------------
+   14. BOOT  –  Start on the login page
+---------------------------------------------------------------- */
+renderLogin();
+</script>
+</body>
+</html>
